@@ -1,6 +1,7 @@
 mod block;
 mod chunk;
 mod player;
+pub mod terrain;
 
 pub use block::{Block, BlockType};
 pub use chunk::{Chunk, ChunkCoord};

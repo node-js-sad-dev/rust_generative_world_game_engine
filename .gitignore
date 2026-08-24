@@ -21,3 +21,6 @@ target
 .idea/
 
 .codex/config.toml
+
+/feedback
+/tasks

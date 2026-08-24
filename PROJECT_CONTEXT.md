@@ -96,13 +96,13 @@ Its methods provide:
 Map character encoding:
 
 | Character | Block type | Solid | Hardness |
-|---|---|---:|---:|
-| space | Air | no | 0 |
-| `D` | Dirt | yes | 1 |
-| `G` | Grass | yes | 1 |
-| `S` | Stone | yes | 3 |
-| `W` | Water | no | 0 |
-| `A` | Sand | yes | 1 |
+|-----------|------------|------:|---------:|
+| space     | Air        |    no |        0 |
+| `D`       | Dirt       |   yes |        1 |
+| `G`       | Grass      |   yes |        1 |
+| `S`       | Stone      |   yes |        3 |
+| `W`       | Water      |    no |        0 |
+| `A`       | Sand       |   yes |        1 |
 
 ### ChunkCoord
 

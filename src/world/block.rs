@@ -80,3 +80,47 @@ impl Block {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn block_parse_test() {
+        assert_eq!(Block::parse(" AiR "), Ok(BlockType::Air));
+
+        assert_eq!(Block::parse("dirt"), Ok(BlockType::Dirt));
+
+        assert_eq!(Block::parse("gRass"), Ok(BlockType::Grass));
+
+        assert_eq!(Block::parse("Stone            "), Ok(BlockType::Stone));
+
+        assert_eq!(Block::parse("             Water"), Ok(BlockType::Water));
+
+        assert_eq!(Block::parse(" Sand "), Ok(BlockType::Sand));
+
+        assert!(Block::parse("wqweqeqwe").is_err());
+    }
+
+    #[test]
+    fn block_parse_char_test() {
+        let valid_cases = [
+            (' ', BlockType::Air),
+            ('D', BlockType::Dirt),
+            ('G', BlockType::Grass),
+            ('S', BlockType::Stone),
+            ('W', BlockType::Water),
+            ('A', BlockType::Sand),
+            ('g', BlockType::Grass),
+        ];
+
+        for (input, expected) in valid_cases {
+            assert_eq!(Block::parse_char(&input).unwrap(), expected);
+        }
+
+        let error = Block::parse_char(&'U').expect_err("unknown character should return an error");
+
+        assert_eq!(error.kind(), ErrorKind::InvalidInput);
+        assert!(error.to_string().contains('U'));
+    }
+}

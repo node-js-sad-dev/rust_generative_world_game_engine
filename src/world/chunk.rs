@@ -44,10 +44,83 @@ pub struct Chunk {
 }
 
 impl Chunk {
+    // get chunk coordinates for block by blocks world coordinates
     pub fn chunk_indexes(world_coords: [f32; 3], chunk_size: i32) -> (i32, i32) {
         let chunk_x_index = (world_coords[0] / chunk_size as f32).floor() as i32;
         let chunk_y_index = (world_coords[1] / chunk_size as f32).floor() as i32;
 
         (chunk_x_index, chunk_y_index)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chunk_indexes_returns_origin_chunk_at_zero() {
+        assert_eq!(Chunk::chunk_indexes([0.0, 0.0, 0.0], 10), (0, 0));
+    }
+
+    #[test]
+    fn chunk_indexes_stays_in_origin_chunk_before_positive_boundary() {
+        assert_eq!(Chunk::chunk_indexes([9.9, 9.9, 0.0], 10), (0, 0));
+    }
+
+    #[test]
+    fn chunk_indexes_moves_to_next_chunk_at_positive_boundary() {
+        assert_eq!(Chunk::chunk_indexes([10.0, 10.0, 0.0], 10), (1, 1));
+    }
+
+    #[test]
+    fn chunk_indexes_uses_previous_chunk_for_small_negative_coordinates() {
+        assert_eq!(Chunk::chunk_indexes([-0.1, -0.1, 0.0], 10), (-1, -1));
+    }
+
+    #[test]
+    fn chunk_indexes_returns_negative_chunk_at_exact_boundary() {
+        assert_eq!(Chunk::chunk_indexes([-10.0, -10.0, 0.0], 10), (-1, -1));
+    }
+
+    #[test]
+    fn position_in_chunk_test() {
+        #[derive(Debug)]
+        struct TestData {
+            input: [f32; 3],
+            output: [i32; 3],
+        }
+
+        let chunk_size: i32 = 10;
+
+        let test_data: [TestData; 5] = [
+            TestData {
+                input: [0f32, 0f32, 0f32],
+                output: [0, 0, 0],
+            },
+            TestData {
+                input: [9f32, 9f32, 9f32],
+                output: [9, 9, 0],
+            },
+            TestData {
+                input: [10f32, 10f32, 10f32],
+                output: [0, 0, 0],
+            },
+            TestData {
+                input: [-0.1f32, -0.1f32, -0.1f32],
+                output: [9, 9, 0],
+            },
+            TestData {
+                input: [-10f32, -10f32, -10f32],
+                output: [0, 0, 0],
+            },
+        ];
+
+        for test in test_data {
+            let chunk_coord = ChunkCoord::position_in_chunk(test.input, chunk_size);
+
+            let output_chunk = ChunkCoord::new(test.output[0], test.output[1], test.output[2]);
+
+            assert_eq!(chunk_coord, output_chunk);
+        }
     }
 }

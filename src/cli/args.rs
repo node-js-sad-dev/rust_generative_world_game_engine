@@ -68,3 +68,61 @@ pub(super) fn parse_args(args: Vec<String>) -> Result<HashMap<String, String>, S
 
     Ok(result)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn strings(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| String::from(*value)).collect()
+    }
+
+    #[test]
+    fn parse_args_accepts_map_with_separate_value() {
+        let parsed = parse_args(strings(&["--map", "world.txt"])).expect("arguments should parse");
+
+        assert_eq!(parsed.get("map").map(String::as_str), Some("world.txt"));
+    }
+
+    #[test]
+    fn parse_args_accepts_map_with_equals_sign() {
+        let parsed = parse_args(strings(&["--map=world.txt"])).expect("arguments should parse");
+
+        assert_eq!(parsed.get("map").map(String::as_str), Some("world.txt"));
+    }
+
+    #[test]
+    fn parse_args_accepts_empty_argument_list() {
+        let parsed = parse_args(Vec::new()).expect("empty arguments should be valid");
+
+        assert!(parsed.is_empty());
+    }
+
+    #[test]
+    fn parse_args_rejects_unknown_option() {
+        let result = parse_args(strings(&["--seed", "42"]));
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn parse_args_rejects_map_without_value() {
+        let result = parse_args(strings(&["--map"]));
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn parse_args_rejects_duplicate_map_option() {
+        let result = parse_args(strings(&["--map", "first.txt", "--map", "second.txt"]));
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn parse_args_rejects_unexpected_positional_argument() {
+        let result = parse_args(strings(&["world.txt"]));
+
+        assert!(result.is_err());
+    }
+}

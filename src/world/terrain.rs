@@ -160,7 +160,7 @@ mod tests {
     }
 
     #[test]
-    fn select_blocks_captures_filter_and_preserves_order() {
+    fn select_blocks_captures_filter_and_borrows_input() {
         let blocks = vec![
             BlockType::Grass,
             BlockType::Sand,
@@ -174,6 +174,32 @@ mod tests {
 
         assert_eq!(selected, vec![BlockType::Grass; 3]);
         assert_eq!(blocks[1], BlockType::Sand);
+    }
+
+    #[test]
+    fn select_blocks_preserves_order_of_distinct_matches() {
+        let blocks = [
+            BlockType::Stone,
+            BlockType::Water,
+            BlockType::Grass,
+            BlockType::Stone,
+            BlockType::Air,
+            BlockType::Sand,
+        ];
+
+        let selected = select_blocks(&blocks, |block| {
+            matches!(block, BlockType::Grass | BlockType::Stone | BlockType::Sand)
+        });
+
+        assert_eq!(
+            selected,
+            vec![
+                BlockType::Stone,
+                BlockType::Grass,
+                BlockType::Stone,
+                BlockType::Sand,
+            ]
+        );
     }
 
     #[test]
@@ -195,10 +221,10 @@ mod tests {
         let blocks = [BlockType::Grass, BlockType::Sand, BlockType::Stone];
 
         let display = transform_blocks(&blocks, block_to_char);
-        let is_solid = transform_blocks(&blocks, |block| block != BlockType::Sand);
+        let is_not_sand = transform_blocks(&blocks, |block| block != BlockType::Sand);
 
         assert_eq!(display, vec!['G', 'A', 'S']);
-        assert_eq!(is_solid, vec![true, false, true]);
+        assert_eq!(is_not_sand, vec![true, false, true]);
     }
 
     #[test]

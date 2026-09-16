@@ -5,7 +5,7 @@ fn validate_and_insert(
     key_name: String,
     key_value: String,
 ) -> Result<(), String> {
-    const ALLOWED_ARGUMENTS: [&str; 1] = ["map"];
+    const ALLOWED_ARGUMENTS: [&str; 2] = ["map", "seed"];
 
     if !ALLOWED_ARGUMENTS.contains(&key_name.as_str()) {
         return Err(format!(
@@ -100,7 +100,7 @@ mod tests {
 
     #[test]
     fn parse_args_rejects_unknown_option() {
-        let result = parse_args(strings(&["--seed", "42"]));
+        let result = parse_args(strings(&["--unknown", "42"]));
 
         assert!(result.is_err());
     }

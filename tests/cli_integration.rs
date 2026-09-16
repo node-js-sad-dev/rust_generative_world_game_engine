@@ -12,6 +12,34 @@ fn construct_path(file_name: &str) -> String {
 }
 
 #[test]
+fn cli_output_includes_mode_details() {
+    let map_path = construct_path("valid_map.txt");
+    for (option, value, expected) in [
+        (
+            "--map",
+            map_path.as_str(),
+            format!("Mode: Map\nFile path: {map_path}\n"),
+        ),
+        ("--seed", "00042", "Mode: Seed\nSeed: 42\n".to_string()),
+    ] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_rust_learn"))
+            .args([option, value])
+            .output()
+            .expect("CLI should run");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            String::from_utf8(output.stdout)
+                .unwrap()
+                .starts_with(&expected)
+        );
+    }
+}
+
+#[test]
 fn cli_run_accepts_a_valid_map_file() {
     let valid_map_path = construct_path("valid_map.txt");
     let arguments = vec!["--map".to_string(), valid_map_path];

@@ -1,3 +1,4 @@
+use super::CliMode;
 use crate::world::{Block, BlockType, World};
 use std::collections::HashMap;
 
@@ -30,7 +31,7 @@ fn world_dimensions(world: &World) -> (usize, usize) {
     }
 }
 
-pub(super) fn print_world_stats(world: &World, file_path: &str) {
+pub(super) fn print_world_stats(world: &World, mode: CliMode, value: &str) {
     let (width, height) = world_dimensions(world);
     let total_cells: usize = world.chunks.iter().map(|chunk| chunk.blocks.len()).sum();
 
@@ -61,8 +62,10 @@ pub(super) fn print_world_stats(world: &World, file_path: &str) {
 
     let mut result: Vec<String> = Vec::new();
 
-    result.push(String::from("Mode: FileRead"));
-    result.push(format!("File path: {file_path}"));
+    result.push(match mode {
+        CliMode::Map => format!("Mode: Map\nFile path: {value}"),
+        CliMode::Seed => format!("Mode: Seed\nSeed: {value}"),
+    });
 
     result.push(format!("Width: {}", width));
     result.push(format!("Height: {}", height));

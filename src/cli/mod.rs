@@ -3,10 +3,9 @@ mod stats;
 
 use self::args::parse_args;
 use self::stats::print_world_stats;
-use crate::world::{Block, Chunk, ChunkCoord, World};
+use crate::world::terrain::Terrain;
+use crate::world::{Block, BlockCoords, Chunk, DEFAULT_CHUNK_SIZE, World};
 use std::{collections::HashMap, fs};
-
-const WORLD_CHUNK_SIZE: i32 = 10;
 
 enum CliMode {
     Map,
@@ -19,6 +18,7 @@ struct CliOptions {
 }
 
 fn handle_map(file_path: String) -> Result<(), String> {
+    let chunk_size = DEFAULT_CHUNK_SIZE;
     let file_content = fs::read_to_string(&file_path)
         .map_err(|err| format!("Could not read map file '{file_path}': {err}"))?;
 
@@ -29,7 +29,7 @@ fn handle_map(file_path: String) -> Result<(), String> {
 
     let first_line_length = first_line.chars().count();
 
-    let mut blocks_by_chunk: HashMap<(i32, i32), Vec<Block>> = HashMap::new();
+    let mut blocks_by_chunk: HashMap<[i32; 3], Vec<Block>> = HashMap::new();
 
     for (row_index, row) in file_content.lines().enumerate() {
         let row_size = row.chars().count();
@@ -50,35 +50,32 @@ fn handle_map(file_path: String) -> Result<(), String> {
                 )
             })?;
             let world_pos = [char_index as f32, row_index as f32, 0f32];
-            let (chunk_x, chunk_y) = Chunk::chunk_indexes(world_pos, WORLD_CHUNK_SIZE);
-            let chunk_coord = ChunkCoord::position_in_chunk(world_pos, WORLD_CHUNK_SIZE);
+            let chunk_pos = Chunk::chunk_indexes(world_pos, chunk_size);
+            let local_pos = BlockCoords::from_world_position(world_pos, chunk_size);
 
             let block = Block {
                 block_type,
-                chunk_coord,
+                local_pos,
             };
 
-            blocks_by_chunk
-                .entry((chunk_x, chunk_y))
-                .or_default()
-                .push(block);
+            blocks_by_chunk.entry(chunk_pos).or_default().push(block);
         }
     }
 
     let mut chunks = blocks_by_chunk
         .into_iter()
-        .map(|((chunk_x, chunk_y), blocks)| Chunk {
-            indexes: [chunk_x, chunk_y],
-            chunk_size: WORLD_CHUNK_SIZE,
+        .map(|(chunk_pos, blocks)| Chunk {
+            chunk_pos,
+            chunk_size,
             blocks,
         })
         .collect::<Vec<Chunk>>();
 
-    chunks.sort_by_key(|chunk| (chunk.indexes[0], chunk.indexes[1]));
+    chunks.sort_by_key(|chunk| chunk.chunk_pos);
 
     let world = World {
         players: vec![],
-        chunk_size: WORLD_CHUNK_SIZE,
+        chunk_size,
         chunks,
     };
 
@@ -87,8 +84,8 @@ fn handle_map(file_path: String) -> Result<(), String> {
     Ok(())
 }
 
-fn parse_seed(value: &str) -> Result<u64, String> {
-    match value.parse::<u64>() {
+fn parse_seed(value: &str) -> Result<u32, String> {
+    match value.parse::<u32>() {
         Ok(seed) => Ok(seed),
         Err(_) => {
             let file_content = fs::read_to_string(&value)
@@ -96,60 +93,57 @@ fn parse_seed(value: &str) -> Result<u64, String> {
 
             file_content
                 .trim()
-                .parse::<u64>()
+                .parse::<u32>()
                 .map_err(|err| format!("Invalid seed in file '{value}': {err}"))
         }
     }
 }
 
-fn get_block(chunk_coords: [i32; 2], block_coords: ChunkCoord, seed: u64) -> Block {
-    let world_x =
-        i64::from(chunk_coords[0]) * i64::from(WORLD_CHUNK_SIZE) + i64::from(block_coords.x);
-    let world_y =
-        i64::from(chunk_coords[1]) * i64::from(WORLD_CHUNK_SIZE) + i64::from(block_coords.y);
-    let mut value = seed ^ ((world_x as u32 as u64) << 32) ^ world_y as u32 as u64;
-    value = value.wrapping_add(0x9e3779b97f4a7c15);
-    value = (value ^ (value >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
-    value = (value ^ (value >> 27)).wrapping_mul(0x94d049bb133111eb);
-    value ^= value >> 31;
-
-    Block {
-        block_type: Block::ALL_BLOCK_TYPES[(value % Block::ALL_BLOCK_TYPES.len() as u64) as usize],
-        chunk_coord: block_coords,
-    }
-}
-
 fn handle_seed(value: String) -> Result<(), String> {
-    const CHUNKS_PER_AXIS: i32 = 100;
-
-    let seed = parse_seed(&*value)?;
-
-    let mut chunks: Vec<Chunk> = vec![];
-
-    for i in 0..CHUNKS_PER_AXIS {
-        for j in 0..CHUNKS_PER_AXIS {
-            let mut blocks = Vec::new();
-            for x in 0..WORLD_CHUNK_SIZE {
-                for y in 0..WORLD_CHUNK_SIZE {
-                    blocks.push(get_block([i, j], ChunkCoord::new(x, y, 0), seed));
+    const CHUNKS_PER_AXIS: i32 = 10;
+    let seed = parse_seed(&value)?;
+    let chunk_size = DEFAULT_CHUNK_SIZE;
+    let mut chunks = Vec::new();
+    for chunk_x in 0..CHUNKS_PER_AXIS {
+        for chunk_y in 0..CHUNKS_PER_AXIS {
+            for chunk_z in 0..CHUNKS_PER_AXIS {
+                let chunk_pos = [chunk_x, chunk_y, chunk_z];
+                let mut blocks = Vec::new();
+                for x in 0..chunk_size {
+                    for y in 0..chunk_size {
+                        for z in 0..chunk_size {
+                            blocks.push(Block::block_by_coords(
+                                chunk_pos,
+                                BlockCoords::new(x, y, z),
+                                seed,
+                                chunk_size,
+                            ));
+                        }
+                    }
                 }
+                chunks.push(Chunk {
+                    chunk_pos,
+                    chunk_size,
+                    blocks,
+                });
             }
-
-            chunks.push(Chunk {
-                indexes: [i, j],
-                chunk_size: WORLD_CHUNK_SIZE,
-                blocks,
-            })
         }
     }
-
     let world = World {
         players: vec![],
-        chunk_size: WORLD_CHUNK_SIZE,
+        chunk_size,
         chunks,
     };
-
     print_world_stats(&world, CliMode::Seed, &seed.to_string());
+
+    let terrain = Terrain::new(seed, -64, 319);
+    println!("\nHeightmap:");
+    for z in 0..24 {
+        let row: String = (0..80)
+            .map(|x| Terrain::height_to_ascii(terrain.height_at(x, z)))
+            .collect();
+        println!("{row}");
+    }
 
     Ok(())
 }
@@ -177,16 +171,11 @@ fn parse_options(mut args: HashMap<String, String>) -> Result<CliOptions, String
 }
 
 pub fn run(args: Vec<String>) -> Result<(), String> {
-    let parsed_args = parse_args(args)?;
-
-    let options = parse_options(parsed_args)?;
-
+    let options = parse_options(parse_args(args)?)?;
     match options.mode {
-        CliMode::Seed => handle_seed(options.value)?,
-        CliMode::Map => handle_map(options.value)?,
+        CliMode::Seed => handle_seed(options.value),
+        CliMode::Map => handle_map(options.value),
     }
-
-    Ok(())
 }
 
 #[cfg(test)]
@@ -195,24 +184,47 @@ mod tests {
 
     #[test]
     fn get_block_is_repeatable_varies_with_inputs_and_uses_local_coordinates() {
-        let row = |chunk_coords, seed| {
-            (0..WORLD_CHUNK_SIZE)
-                .map(|x| get_block(chunk_coords, ChunkCoord::new(x, 0, 0), seed).block_type)
+        let row = |chunk_pos, seed| {
+            (0..DEFAULT_CHUNK_SIZE)
+                .map(|x| {
+                    Block::block_by_coords(
+                        chunk_pos,
+                        BlockCoords::new(x, 0, 0),
+                        seed,
+                        DEFAULT_CHUNK_SIZE,
+                    )
+                    .block_type
+                })
                 .collect::<Vec<_>>()
         };
-        assert_eq!(row([0, 0], 42), row([0, 0], 42));
-        assert_ne!(row([0, 0], 42), row([0, 0], 43));
-        assert_ne!(row([0, 0], 42), row([1, 0], 42));
-        assert_ne!(row([0, 0], 42), row([0, 1], 42));
-        let next_row = (0..WORLD_CHUNK_SIZE)
-            .map(|x| get_block([0, 0], ChunkCoord::new(x, 1, 0), 42).block_type)
+        assert_eq!(row([0, 0, 0], 42), row([0, 0, 0], 42));
+        assert_ne!(row([0, 0, 0], 42), row([0, 0, 0], 43));
+        assert_ne!(row([0, 0, 0], 42), row([1, 0, 0], 42));
+        assert_ne!(row([0, 0, 0], 42), row([0, 1, 0], 42));
+        assert_ne!(row([0, 0, 0], 42), row([0, 0, 1], 42));
+        let next_layer = (0..DEFAULT_CHUNK_SIZE)
+            .map(|x| {
+                Block::block_by_coords([0, 0, 0], BlockCoords::new(x, 0, 1), 42, DEFAULT_CHUNK_SIZE)
+                    .block_type
+            })
             .collect::<Vec<_>>();
-        assert_ne!(row([0, 0], 42), next_row);
-        assert!(row([0, 0], 42).windows(2).any(|pair| pair[0] != pair[1]));
-        let local = ChunkCoord::new(9, 3, 0);
-        assert_eq!(get_block([-1, 1], local, 42).chunk_coord, local);
+        assert_ne!(row([0, 0, 0], 42), next_layer);
+        let next_row = (0..DEFAULT_CHUNK_SIZE)
+            .map(|x| {
+                Block::block_by_coords([0, 0, 0], BlockCoords::new(x, 1, 0), 42, DEFAULT_CHUNK_SIZE)
+                    .block_type
+            })
+            .collect::<Vec<_>>();
+        assert_ne!(row([0, 0, 0], 42), next_row);
+        assert!(row([0, 0, 0], 42).windows(2).any(|pair| pair[0] != pair[1]));
+        let local = BlockCoords::new(9, 3, 0);
         assert_eq!(
-            get_block([i32::MIN, i32::MAX], local, u64::MAX).chunk_coord,
+            Block::block_by_coords([-1, 1, 0], local, 42, DEFAULT_CHUNK_SIZE).local_pos,
+            local
+        );
+        assert_eq!(
+            Block::block_by_coords([i32::MIN, i32::MAX, 0], local, u32::MAX, DEFAULT_CHUNK_SIZE)
+                .local_pos,
             local
         );
     }
@@ -221,22 +233,27 @@ mod tests {
     fn parse_seed_accepts_numbers_and_files_and_returns_errors() {
         assert_eq!(parse_seed("0"), Ok(0));
         assert_eq!(parse_seed("42"), Ok(42));
-        assert_eq!(parse_seed(&*u64::MAX.to_string()), Ok(u64::MAX));
+        assert_eq!(parse_seed(&*u32::MAX.to_string()), Ok(u32::MAX));
+        assert!(parse_seed("4294967296").is_err());
+        assert!(parse_seed("-1").is_err());
 
         let path = std::env::temp_dir().join(format!("rust_learn_seed_{}.txt", std::process::id()));
         let value = path.to_string_lossy().into_owned();
         fs::write(&path, "42\r\n").unwrap();
         let valid = parse_seed(&*value.clone());
+        fs::write(&path, "4294967295\r\n").unwrap();
+        let maximum = parse_seed(&*value.clone());
         fs::write(&path, "not a number").unwrap();
         let invalid = parse_seed(&*value.clone());
         fs::write(&path, " \r\n").unwrap();
         let empty = parse_seed(&*value.clone());
-        fs::write(&path, "18446744073709551616").unwrap();
+        fs::write(&path, "4294967296").unwrap();
         let overflow = parse_seed(&*value.clone());
         fs::remove_file(&path).unwrap();
         let missing = parse_seed(&*value);
 
         assert_eq!(valid, Ok(42));
+        assert_eq!(maximum, Ok(u32::MAX));
         assert!(invalid.unwrap_err().contains("Invalid seed"));
         assert!(empty.unwrap_err().contains("Invalid seed"));
         assert!(overflow.unwrap_err().contains("Invalid seed"));

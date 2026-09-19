@@ -24,3 +24,6 @@ target
 
 /feedback
 /tasks
+
+# Machine-specific project configuration
+/.env.local

@@ -1,6 +1,59 @@
 use rust_learn::cli;
 use std::path::PathBuf;
 
+#[test]
+fn cli_heightmap_has_dimensions_palette_and_variety() {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_rust_learn"))
+        .args(["--seed", "42"])
+        .output()
+        .expect("CLI should run");
+    assert!(output.status.success());
+    let preview = String::from_utf8(output.stdout).unwrap();
+    let (stats, heightmap) = preview.split_once("\nHeightmap:\n").unwrap();
+    for expected in [
+        "Width: 100",
+        "Height: 100",
+        "Depth: 100",
+        "Total count of chunks: 1000",
+        "Total cells: 1000000",
+    ] {
+        assert!(stats.lines().any(|line| line == expected));
+    }
+    let block_count: usize = stats
+        .lines()
+        .filter_map(|line| line.split_once(": "))
+        .filter(|(name, _)| ["Air", "Dirt", "Grass", "Stone", "Water", "Sand"].contains(name))
+        .map(|(_, count)| count.parse::<usize>().unwrap())
+        .sum();
+    assert_eq!(block_count, 1_000_000);
+    let rows: Vec<_> = heightmap.lines().collect();
+    assert_eq!(rows.len(), 24);
+    assert!(rows.iter().all(|row| row.len() == 80));
+    let shades: std::collections::HashSet<_> = rows.iter().flat_map(|row| row.bytes()).collect();
+    assert!(shades.iter().all(|shade| b".:-=+*#%@".contains(shade)));
+    assert!(shades.len() > 1);
+
+    let other = std::process::Command::new(env!("CARGO_BIN_EXE_rust_learn"))
+        .arg("--seed=43")
+        .output()
+        .unwrap();
+    assert!(other.status.success());
+    let other_preview = String::from_utf8(other.stdout).unwrap();
+    let (_, other_heightmap) = other_preview.split_once("\nHeightmap:\n").unwrap();
+    assert_ne!(rows, other_heightmap.lines().collect::<Vec<_>>());
+
+    let path = std::env::temp_dir().join(format!("heightmap_seed_{}.txt", std::process::id()));
+    std::fs::write(&path, "42\n").unwrap();
+    let from_file = std::process::Command::new(env!("CARGO_BIN_EXE_rust_learn"))
+        .arg("--seed")
+        .arg(&path)
+        .output()
+        .unwrap();
+    std::fs::remove_file(path).unwrap();
+    assert!(from_file.status.success());
+    assert_eq!(preview.as_bytes(), from_file.stdout);
+}
+
 fn construct_path(file_name: &str) -> String {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")

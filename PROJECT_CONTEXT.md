@@ -1,5 +1,10 @@
 # Project Context
 
+> Current project memory is `Project Memory.md` in the vault configured by
+> `OBSIDIAN_VAULT_PATH` in the ignored `.env.local` file.
+> Read and maintain it as directed by `AGENTS.md`. This document retains historical
+> background and PDF summaries; some implementation details below are outdated.
+
 Last reviewed: 2026-08-20
 
 This document is a durable reference for future questions and tasks about this repository. It summarizes the current Rust code and the three project PDFs. When the implementation changes materially, review and update this file.
@@ -31,7 +36,8 @@ src/
   world/
     mod.rs                        World and public domain re-exports
     block.rs                      BlockType, Block behavior, and parsing
-    chunk.rs                      Chunk storage and coordinate helpers
+    chunk.rs                      Chunk storage and chunk index conversion
+    local_block_pos.rs            LocalBlockPos and world position conversion
     player.rs                     Player and PlayerState
 exercises/
   ts_utils_practice.rs            Early TS-to-Rust learning worksheet
@@ -83,7 +89,7 @@ It derives `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, and `Hash`.
 A `Block` contains:
 
 - `block_type: BlockType`
-- `chunk_coord: ChunkCoord`
+- `local_pos: LocalBlockPos`
 
 Its methods provide:
 
@@ -104,9 +110,9 @@ Map character encoding:
 | `W`       | Water      |    no |        0 |
 | `A`       | Sand       |   yes |        1 |
 
-### ChunkCoord
+### LocalBlockPos
 
-Despite its name, `ChunkCoord` currently represents a block position inside a chunk. The source comment acknowledges that it may need a clearer name.
+`BlockCoords` represents a block position inside a chunk. `Chunk.chunk_pos` stores the chunk's X/Y/Z position in the world chunk grid.
 
 It supports:
 
@@ -115,7 +121,7 @@ It supports:
 - Multiplying coordinates by chunk size through `origin_block`.
 - Converting a world position to a chunk-local position with Euclidean remainder.
 
-The implementation currently treats Z as zero in world/chunk conversion.
+World/chunk conversions support all three axes, including negative Z coordinates.
 
 ### Chunk
 
@@ -123,9 +129,9 @@ A `Chunk` contains:
 
 - `chunk_size: i32`
 - `blocks: Vec<Block>`
-- `indexes: [i32; 2]`
+- `chunk_pos: [i32; 3]`
 
-`Chunk::chunk_indexes` converts a floating-point world position into two-dimensional chunk indexes using division followed by `floor`. This correctly distinguishes negative chunks.
+`Chunk::chunk_indexes` converts a floating-point world position into three-dimensional chunk indexes using division followed by `floor`. This correctly distinguishes negative chunks.
 
 Chunk block storage is currently a simple vector, not a fixed-size dense array or a coordinate-to-index representation.
 
@@ -152,6 +158,12 @@ It supports movement by a delta, setting velocity, applying velocity using delta
 
 `Player` currently only wraps a private `PlayerState` and has no constructor or behavior.
 
+## 3D Coordinates
+
+Chunk positions and chunk indexes use [i32; 3]. LocalBlockPos conversions, chunk lookup, seeded generation, and statistics include Z. TerrainSource::sample accepts X/Y/Z; sample_row accepts Y, Z, start X, and width. Block::get_height accepts a seed and [f64; 3] sample position.
+
+Seed generation uses 10 chunks per axis with 10 blocks per chunk axis (one million blocks). Text maps remain a single Z=0 layer. The temporary CLI run function currently prints a noise sample instead of dispatching map/seed modes.
+
 ## CLI Behavior
 
 `parse_args` accepts these forms:
@@ -175,7 +187,7 @@ Map loading:
 Statistics include:
 
 - Input mode and source value.
-- Width and height derived from occupied block coordinates.
+- Width, height, and depth derived from occupied block coordinates.
 - Number of chunks.
 - Total cells.
 - Count of every block type.
@@ -207,9 +219,9 @@ This module directly reflects the early exercises in the study-plan PDF.
 ## Current Known Issues
 
 1. There are no automated tests yet; the study plan introduces them in Week 3.
-2. The world model is effectively two-dimensional because Z is forced to zero in relevant conversions.
+2. Text map input represents one layer at Z=0; the world model supports all three axes.
 3. Chunk lookup is a linear scan over `Vec<Chunk>`, which is acceptable for learning but not scalable.
-4. `ChunkCoord::origin_block` may have confused semantics because the type otherwise represents a chunk-local coordinate.
+4. `LocalBlockPos::origin_block` may have confused semantics because the type otherwise represents a chunk-local coordinate.
 5. Some comments in the preserved exercise worksheet display mojibake caused by an earlier encoding mismatch.
 6. The “most common block” result is nondeterministic when multiple block types have equal counts.
 
@@ -333,7 +345,7 @@ Recommended implementation order:
 Future requests can refer to these labels:
 
 - **current CLI**: argument parsing, text-map loading, chunk grouping, and statistics.
-- **current world model**: `World`, `Chunk`, `ChunkCoord`, `Block`, and `BlockType`.
+- **current world model**: `World`, `Chunk`, `BlockCoords`, `Block`, and `BlockType`.
 - **Rust practice exercises**: `exercises/ts_utils_practice.rs`.
 - **ownership cheatsheets**: both ownership/borrowing PDFs.
 - **study plan**: the 16-week voxel-engine PDF.

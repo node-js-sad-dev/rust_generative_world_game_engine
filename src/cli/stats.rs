@@ -2,37 +2,53 @@ use super::CliMode;
 use crate::world::{Block, BlockType, World};
 use std::collections::HashMap;
 
-fn world_dimensions(world: &World) -> (usize, usize) {
-    let mut min_x: Option<i32> = None;
-    let mut max_x: Option<i32> = None;
-    let mut min_y: Option<i32> = None;
-    let mut max_y: Option<i32> = None;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::{BlockCoords, Chunk};
 
-    for chunk in &world.chunks {
-        for block in &chunk.blocks {
-            let world_x = chunk.indexes[0] * world.chunk_size + block.chunk_coord.x;
-            let world_y = chunk.indexes[1] * world.chunk_size + block.chunk_coord.y;
-
-            min_x = Some(min_x.map_or(world_x, |current| current.min(world_x)));
-            max_x = Some(max_x.map_or(world_x, |current| current.max(world_x)));
-            min_y = Some(min_y.map_or(world_y, |current| current.min(world_y)));
-            max_y = Some(max_y.map_or(world_y, |current| current.max(world_y)));
+    #[test]
+    fn dimensions_include_depth_across_negative_and_positive_chunks() {
+        let mut world = World {
+            chunk_size: 10,
+            players: vec![],
+            chunks: vec![],
+        };
+        assert_eq!(world_dimensions(&world), [0; 3]);
+        for z in [-1, 1] {
+            world.chunks.push(Chunk {
+                chunk_size: 10,
+                chunk_pos: [0, 0, z],
+                blocks: vec![Block {
+                    block_type: BlockType::Stone,
+                    local_pos: BlockCoords::new(0, 0, 3),
+                }],
+            });
         }
-    }
-
-    match (min_x, max_x, min_y, max_y) {
-        (Some(min_x), Some(max_x), Some(min_y), Some(max_y)) => {
-            let width = (max_x - min_x + 1) as usize;
-            let height = (max_y - min_y + 1) as usize;
-
-            (width, height)
-        }
-        _ => (0, 0),
+        assert_eq!(world_dimensions(&world), [1, 1, 21]);
     }
 }
 
+fn world_dimensions(world: &World) -> [usize; 3] {
+    let mut bounds: Option<([i64; 3], [i64; 3])> = None;
+    for chunk in &world.chunks {
+        for block in &chunk.blocks {
+            let pos = block
+                .local_pos
+                .world_position(chunk.chunk_pos, world.chunk_size);
+            let (min, max) = bounds.get_or_insert((pos, pos));
+            for axis in 0..3 {
+                min[axis] = min[axis].min(pos[axis]);
+                max[axis] = max[axis].max(pos[axis]);
+            }
+        }
+    }
+    bounds.map_or([0; 3], |(min, max)| {
+        std::array::from_fn(|axis| (max[axis] - min[axis] + 1) as usize)
+    })
+}
 pub(super) fn print_world_stats(world: &World, mode: CliMode, value: &str) {
-    let (width, height) = world_dimensions(world);
+    let [width, height, depth] = world_dimensions(world);
     let total_cells: usize = world.chunks.iter().map(|chunk| chunk.blocks.len()).sum();
 
     let mut solid_block_count: usize = 0;
@@ -69,6 +85,7 @@ pub(super) fn print_world_stats(world: &World, mode: CliMode, value: &str) {
 
     result.push(format!("Width: {}", width));
     result.push(format!("Height: {}", height));
+    result.push(format!("Depth: {}", depth));
     result.push(format!("Total count of chunks: {}", world.chunks.len()));
 
     result.push(format!("Total cells: {}", total_cells));

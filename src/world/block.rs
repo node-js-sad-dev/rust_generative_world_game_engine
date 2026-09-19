@@ -1,4 +1,4 @@
-use super::ChunkCoord;
+use super::BlockCoords;
 use std::io::{Error, ErrorKind};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -14,7 +14,7 @@ pub enum BlockType {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Block {
     pub block_type: BlockType,
-    pub chunk_coord: ChunkCoord,
+    pub local_pos: BlockCoords,
 }
 
 impl Block {
@@ -79,11 +79,45 @@ impl Block {
             )),
         }
     }
+
+    pub fn block_by_coords(
+        chunk_pos: [i32; 3],
+        local_pos: BlockCoords,
+        seed: u32,
+        chunk_size: i32,
+    ) -> Block {
+        let [world_x, world_y, world_z] = local_pos.world_position(chunk_pos, chunk_size);
+        let mut value = u64::from(seed)
+            ^ ((world_x as u32 as u64) << 32)
+            ^ world_y as u32 as u64
+            ^ (world_z as u64).wrapping_mul(0x9e3779b97f4a7c15);
+        value = value.wrapping_add(0x9e3779b97f4a7c15);
+        value = (value ^ (value >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94d049bb133111eb);
+        value ^= value >> 31;
+
+        Block {
+            block_type: Block::ALL_BLOCK_TYPES
+                [(value % Block::ALL_BLOCK_TYPES.len() as u64) as usize],
+            local_pos,
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generation_uses_the_supplied_chunk_size() {
+        for x in 0..16 {
+            let local = BlockCoords::new(x, 0, 0);
+            assert_eq!(
+                Block::block_by_coords([1, -1, 1], local, 42, 16).block_type,
+                Block::block_by_coords([2, -2, 2], local, 42, 8).block_type,
+            );
+        }
+    }
 
     #[test]
     fn block_parse_test() {

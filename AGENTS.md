@@ -14,7 +14,24 @@ paths out of tracked files and pending memory updates.
   project, implementation changes, test results, unresolved issues, and next steps.
   Include dates and distinguish verified results from suggestions or assumptions.
 - Update existing sections rather than appending duplicate session transcripts.
-  Keep the main note concise; create linked topic notes only when needed.
+  Keep `Project Memory.md` as a concise index with the current stage, next step,
+  and links. Store details in small, logically scoped topic notes connected by
+  Obsidian wikilinks; split growing topics rather than expanding the main note.
+  Every new note must be linked from the index or a relevant topic and link back
+  to its parent or related topics. Update the relevant topic's current state
+  instead of adding per-session logs or duplicate test histories to the index.
+  This structure is an explicit, ongoing user preference (2026-11-07).
+- Store every newly generated assignment in the vault's `Assignments/` section,
+  grouped in topic folders and linked from `Assignments/Assignments.md` and its
+  related topic note. Keep one note per assignment with its goal, instructions,
+  completion criteria, dates, status, and feedback. After reviewing work, report
+  the result in chat and update feedback in that same assignment note; update
+  its existing assessment on re-review rather than creating session transcripts.
+  Keep only a short status/link in the learning-progress note. Obsidian is the
+  primary home for new assignments and feedback; create repository copies only
+  when needed or requested. Preserve existing local task/feedback files and do
+  not invent missing historical assignments. This is an ongoing user preference
+  (2026-11-07).
 - The user has authorized routine project-memory reads and writes in this vault;
   do not ask again for each update. Respect tool and filesystem permissions.
 - Do not store credentials, secrets, or unrelated personal information. Preserve

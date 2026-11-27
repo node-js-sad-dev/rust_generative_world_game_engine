@@ -32,6 +32,13 @@ paths out of tracked files and pending memory updates.
   when needed or requested. Preserve existing local task/feedback files and do
   not invent missing historical assignments. This is an ongoing user preference
   (2026-11-07).
+- Create all new project explanations, learning guides, conceptual breakdowns,
+  and other informational documents directly in the vault's `Materials/` section,
+  grouped by topic and linked from `Materials/Materials.md`, the relevant topic,
+  and assignments that use them. Do not create repository copies unless the user
+  explicitly requests one. Update references when restoring or relocating a
+  document. Keep source code, tests, configuration, and tool-required instructions
+  in the repository. This is an ongoing user preference (2026-11-09).
 - The user has authorized routine project-memory reads and writes in this vault;
   do not ask again for each update. Respect tool and filesystem permissions.
 - Do not store credentials, secrets, or unrelated personal information. Preserve
